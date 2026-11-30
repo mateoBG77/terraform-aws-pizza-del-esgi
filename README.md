@@ -7,7 +7,7 @@ Aucun bloc provider : l'environnement appelant le configure.
 
 ```hcl
 module "web" {
-  source = "git::https://github.com/mateoBG77/terraform-aws-pizza-del-esgi.git?ref=v1.0.2"
+  source = "git::https://github.com/mateoBG77/terraform-aws-pizza-del-esgi.git?ref=v1.0.3"
 
   environment           = var.environment
   secret_parameter_name = aws_ssm_parameter.db_password.name
@@ -41,7 +41,7 @@ module "web" {
 
 ## Amorçage
 
-`bootstrap.sh` est passé par `templatefile` avec `environment` et `secret_parameter_name`. Il installe nginx, lit le secret (5 essais, la valeur part dans `/dev/null`, une éventuelle erreur dans `/var/log/pizza-secret.log`) et publie une page qui affiche l'environnement, l'identifiant de l'instance et « Secret charge : oui ». La valeur du secret n'est jamais affichée.
+`bootstrap.sh` est passé par `templatefile` avec `environment` et `secret_parameter_name`. Il installe nginx, lit le secret (5 essais, la valeur part dans `/dev/null`, une éventuelle erreur dans `/var/log/pizza-secret.log`), publie une page qui affiche l'environnement, l'identifiant de l'instance et « Secret charge : oui », puis installe un timer systemd qui revérifie le secret chaque minute et met la page à jour. La valeur du secret n'est jamais affichée.
 
 ## Mise à jour des instances
 
@@ -51,6 +51,7 @@ Le Learner Lab refuse `instance_refresh` (`autoscaling:StartInstanceRefresh`). L
 
 | Version | Contenu |
 |---|---|
+| `v1.0.3` | Secret revérifié chaque minute (timer systemd) : une instance lancée pendant une coupure du lab se corrige seule |
 | `v1.0.2` | ASG remplacé à chaque version du Launch Template, sans `instance_refresh` (refusé par le lab) |
 | `v1.0.1` | `bootstrap.sh` : secret lu avec 5 essais, identifiant d'instance sur la page ; justifications checkov. **Ne pas utiliser** : l'apply échoue sur `instance_refresh` |
 | `v1.0.0` | Première pile complète (SG, Launch Template IMDSv2, ALB, target group, listener, ASG), entrée `secret_parameter_name` obligatoire |
