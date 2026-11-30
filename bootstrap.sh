@@ -67,6 +67,47 @@ chmod 644 /var/www/html/index.html
 # 5. Demarrage de Nginx : le site repond avant l'installation de SSM
 systemctl enable --now nginx
 
+# 5 bis. Reverification du secret toutes les minutes (systemd timer).
+# Une instance lancee pendant une coupure du lab (identifiants refuses) passe
+# ensuite a "oui" toute seule ; la page reflete toujours l'etat reel.
+# La valeur part dans /dev/null, seule une erreur eventuelle va dans le journal.
+cat > /usr/local/bin/pizza-secret.sh <<SCRIPT
+#!/bin/bash
+export HOME=/root
+if aws ssm get-parameter --region $REGION --name "${secret_parameter_name}" \
+  --with-decryption --query 'Parameter.Value' --output text \
+  > /dev/null 2>> /var/log/pizza-secret.log; then
+  sed -i 's#Secret charge : <strong>non</strong>#Secret charge : <strong>oui</strong>#' /var/www/html/index.html
+else
+  sed -i 's#Secret charge : <strong>oui</strong>#Secret charge : <strong>non</strong>#' /var/www/html/index.html
+fi
+SCRIPT
+chmod 755 /usr/local/bin/pizza-secret.sh
+
+cat > /etc/systemd/system/pizza-secret.service <<UNIT
+[Unit]
+Description=Pizza del ESGI : verification de la lecture du secret
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pizza-secret.sh
+UNIT
+
+cat > /etc/systemd/system/pizza-secret.timer <<UNIT
+[Unit]
+Description=Pizza del ESGI : verification du secret chaque minute
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=60
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now pizza-secret.timer
+
 # 6. Agent SSM (extension) : non bloquant pour le site
 ARCH=$(dpkg --print-architecture)
 case "$ARCH" in
