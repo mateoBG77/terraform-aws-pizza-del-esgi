@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# cloud-init peut lancer le script sans HOME : la CLI AWS en a besoin pour sa configuration
+export HOME=/root
 
 echo "Demarrage du bootstrap Pizza del ESGI"
 
@@ -15,17 +17,28 @@ TOKEN=$(curl -fsS -X PUT \
 REGION=$(curl -fsS \
   -H "X-aws-ec2-metadata-token: $TOKEN" \
   "http://169.254.169.254/latest/meta-data/placement/region")
+INSTANCE_ID=$(curl -fsS \
+  -H "X-aws-ec2-metadata-token: $TOKEN" \
+  "http://169.254.169.254/latest/meta-data/instance-id")
 
 # 3. Verification de la lecture du secret (la valeur n'est jamais affichee)
+# La valeur (stdout) part dans /dev/null ; seul le message d'erreur eventuel
+# (stderr, sans la valeur) est garde dans /var/log/pizza-secret.log.
+# 5 essais espaces de 5 s : le profil IAM peut mettre quelques secondes a etre pret.
 SECRET_CHARGE="non"
-if aws ssm get-parameter \
-  --region "$REGION" \
-  --name "${secret_parameter_name}" \
-  --with-decryption \
-  --query 'Parameter.Value' \
-  --output text > /dev/null 2>&1; then
-  SECRET_CHARGE="oui"
-fi
+for essai in 1 2 3 4 5; do
+  if aws ssm get-parameter \
+    --region "$REGION" \
+    --name "${secret_parameter_name}" \
+    --with-decryption \
+    --query 'Parameter.Value' \
+    --output text > /dev/null 2>> /var/log/pizza-secret.log; then
+    SECRET_CHARGE="oui"
+    break
+  fi
+  echo "essai $essai en echec" >> /var/log/pizza-secret.log
+  sleep 5
+done
 
 # 4. Creation de la page web
 cat > /var/www/html/index.html <<EOF
@@ -38,6 +51,7 @@ cat > /var/www/html/index.html <<EOF
 <body>
   <h1>Pizza del ESGI</h1>
   <p>Environnement : <strong>${environment}</strong></p>
+  <p>Instance : <strong>$INSTANCE_ID</strong></p>
   <p>Secret charge : <strong>$SECRET_CHARGE</strong></p>
   <h2>Menu</h2>
   <ul>
