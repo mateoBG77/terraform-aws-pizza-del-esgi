@@ -43,6 +43,7 @@ resource "aws_security_group" "web" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb_http" {
+  #checkov:skip=CKV_AWS_260:ALB public, seule porte d entree du site ; les instances ne sont joignables que depuis le SG de l ALB
   security_group_id = aws_security_group.alb.id
   description       = "HTTP depuis Internet"
   cidr_ipv4         = "0.0.0.0/0"
@@ -61,6 +62,7 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_web" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "web_from_alb" {
+  #checkov:skip=CKV_AWS_260:faux positif, la source est le SG de l ALB (referenced_security_group_id), pas 0.0.0.0/0
   security_group_id            = aws_security_group.web.id
   description                  = "HTTP uniquement depuis le SG ALB"
   referenced_security_group_id = aws_security_group.alb.id
@@ -138,6 +140,10 @@ resource "aws_launch_template" "web" {
 # 3. APPLICATION LOAD BALANCER
 
 resource "aws_lb" "web" {
+  #checkov:skip=CKV_AWS_150:lab detruit chaque soir par terraform destroy ; la protection bloquerait la destruction
+  #checkov:skip=CKV_AWS_91:logs d acces ALB = bucket S3 en plus, hors perimetre d une page statique
+  #checkov:skip=CKV2_AWS_20:pas de HTTPS sans domaine ni certificat valide dans le lab (voir SECURITE.md)
+  #checkov:skip=CKV2_AWS_28:WAF payant, hors budget du Learner Lab pour une page statique sans donnees
   name               = local.alb_name
   internal           = false
   load_balancer_type = "application"
@@ -158,6 +164,7 @@ resource "aws_lb" "web" {
 # 4. TARGET GROUP
 
 resource "aws_lb_target_group" "web" {
+  #checkov:skip=CKV_AWS_378:HTTP entre l ALB et les instances, dans le VPC ; pas de certificat sur les instances
   name        = local.target_group_name
   port        = 80
   protocol    = "HTTP"
@@ -186,6 +193,8 @@ resource "aws_lb_target_group" "web" {
 # 5. LISTENER HTTP
 
 resource "aws_lb_listener" "web" {
+  #checkov:skip=CKV_AWS_2:pas de domaine ni de certificat valide dans le lab, seul HTTP est possible ; la page ne transporte aucune donnee sensible
+  #checkov:skip=CKV_AWS_103:aucun listener TLS (HTTP seulement), contrôle sans objet
   load_balancer_arn = aws_lb.web.arn
   port              = 80
   protocol          = "HTTP"
