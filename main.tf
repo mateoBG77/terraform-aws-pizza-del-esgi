@@ -208,7 +208,11 @@ resource "aws_lb_listener" "web" {
 # 6. AUTO SCALING GROUP
 
 resource "aws_autoscaling_group" "web" {
-  name = "${local.name_prefix}-web-asg"
+  # Le Learner Lab refuse autoscaling:StartInstanceRefresh (instance_refresh).
+  # A la place : le nom contient la version du Launch Template. Une nouvelle
+  # version cree un nouvel ASG (create_before_destroy) ; l'ancien n'est detruit
+  # qu'une fois les nouvelles instances saines derriere l'ALB (wait_for_elb_capacity).
+  name = "${local.name_prefix}-web-asg-v${aws_launch_template.web.latest_version}"
 
   min_size         = var.min_size
   max_size         = var.max_size
@@ -218,6 +222,7 @@ resource "aws_autoscaling_group" "web" {
 
   health_check_type         = "ELB"
   health_check_grace_period = 180
+  wait_for_elb_capacity     = var.min_size
 
   target_group_arns = [
     aws_lb_target_group.web.arn
@@ -226,15 +231,6 @@ resource "aws_autoscaling_group" "web" {
   launch_template {
     id      = aws_launch_template.web.id
     version = aws_launch_template.web.latest_version
-  }
-
-  instance_refresh {
-    strategy = "Rolling"
-
-    preferences {
-      min_healthy_percentage = 50
-      instance_warmup        = 180
-    }
   }
 
   dynamic "tag" {
@@ -247,6 +243,10 @@ resource "aws_autoscaling_group" "web" {
       value               = tag.value
       propagate_at_launch = true
     }
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 
   depends_on = [
