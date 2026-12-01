@@ -58,6 +58,7 @@ cat > /var/www/html/index.html <<EOF
     <li>Margherita</li>
     <li>Regina</li>
     <li>Quatre fromages</li>
+    <li>Calzone</li>
   </ul>
 </body>
 </html>

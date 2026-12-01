@@ -51,6 +51,7 @@ Le Learner Lab refuse `instance_refresh` (`autoscaling:StartInstanceRefresh`). L
 
 | Version | Contenu |
 |---|---|
+| `v1.0.4` | Menu : ajout de la Calzone (changement visible pour la démonstration) |
 | `v1.0.3` | Secret revérifié chaque minute (timer systemd) : une instance lancée pendant une coupure du lab se corrige seule |
 | `v1.0.2` | ASG remplacé à chaque version du Launch Template, sans `instance_refresh` (refusé par le lab) |
 | `v1.0.1` | `bootstrap.sh` : secret lu avec 5 essais, identifiant d'instance sur la page ; justifications checkov. **Ne pas utiliser** : l'apply échoue sur `instance_refresh` |
